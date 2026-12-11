@@ -7,6 +7,7 @@ import hashlib
 import hmac
 import http.client
 import json
+import os
 import plistlib
 import socket
 from datetime import datetime
@@ -27,13 +28,22 @@ class UnixHTTP(http.client.HTTPConnection):
 
 
 class Mihomo:
-    def __init__(self, path):
+    def __init__(self, path=None):
         self.path = path
+        self.managed_path = f"/var/run/clash-verge-service/users/{os.getuid()}/verge-mihomo.sock"
 
     def get(self, endpoint):
         if endpoint not in ("/connections", "/proxies", "/version"):
             raise ValueError("Unsupported read endpoint")
-        client = UnixHTTP(self.path)
+        if self.path is not None:
+            return self._get(self.path, endpoint)
+        try:
+            return self._get(self.managed_path, endpoint)
+        except (FileNotFoundError, ConnectionRefusedError):
+            return self._get("/tmp/verge/verge-mihomo.sock", endpoint)
+
+    def _get(self, path, endpoint):
+        client = UnixHTTP(path)
         try:
             client.request("GET", endpoint)
             response = client.getresponse()

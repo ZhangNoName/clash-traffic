@@ -1,4 +1,5 @@
 import json
+import os
 import tempfile
 import threading
 import time
@@ -6,7 +7,9 @@ import unittest
 from http.client import HTTPConnection
 from http.server import BaseHTTPRequestHandler
 from pathlib import Path
+from unittest.mock import call, patch
 
+from clash_traffic.core import Mihomo
 from clash_traffic.server import Server, handler
 from clash_traffic.storage import Store
 
@@ -14,6 +17,30 @@ from clash_traffic.storage import Store
 class FakeCollector:
     status={'connected':True,'last_sample':time.time(),'started_at':time.time(),'totals':{}}
     def is_alive(self):return True
+
+
+class MihomoTests(unittest.TestCase):
+    def test_rechecks_managed_socket_after_using_legacy_socket(self):
+        client = Mihomo()
+        managed_path = f"/var/run/clash-verge-service/users/{os.getuid()}/verge-mihomo.sock"
+        legacy_path = "/tmp/verge/verge-mihomo.sock"
+        for error in (FileNotFoundError, ConnectionRefusedError):
+            with self.subTest(error=error), patch.object(client, "_get") as request:
+                request.side_effect = [error(), {"legacy": True}, {"managed": True}]
+                self.assertEqual(client.get("/version"), {"legacy": True})
+                self.assertEqual(client.get("/version"), {"managed": True})
+                self.assertEqual(request.call_args_list, [
+                    call(managed_path, "/version"),
+                    call(legacy_path, "/version"),
+                    call(managed_path, "/version"),
+                ])
+
+    def test_explicit_socket_never_falls_back(self):
+        client = Mihomo("/custom/mihomo.sock")
+        with patch.object(client, "_get", side_effect=FileNotFoundError) as request:
+            with self.assertRaises(FileNotFoundError):
+                client.get("/version")
+            request.assert_called_once_with("/custom/mihomo.sock", "/version")
 
 
 class HTTPTests(unittest.TestCase):

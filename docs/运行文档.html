@@ -68,8 +68,9 @@
 <p>把安装盘中的应用拖到“应用程序”，推出安装盘后启动。不要直接在 DMG 内运行；应用会提示先安装。</p>
 <p>启动时应用注册当前用户 LaunchAgent，启动独立后台记录器，再加载本机 HTTP 服务中的界面。它不修改 Clash Verge 配置，不替换 Clash 内核，不需要外部 TCP 控制端口。</p>
 <p>默认连接位置：</p>
-<pre><code class="language-text">Mihomo Unix socket
-/tmp/verge/verge-mihomo.sock
+<pre><code class="language-text">Mihomo Unix socket（优先尝试当前用户的服务路径）
+/var/run/clash-verge-service/users/&lt;用户 UID&gt;/verge-mihomo.sock
+/tmp/verge/verge-mihomo.sock（旧版路径）
 
 Clash Verge 数据目录
 ~/Library/Application Support/io.github.clash-verge-rev.clash-verge-rev
@@ -179,6 +180,7 @@ http://127.0.0.1:19797
 </table>
 <p>可在终端运行以下只读诊断。<code>/api/status</code> 包含临时 CSRF 令牌，不要直接公开完整响应。</p>
 <pre><code class="language-sh">launchctl print &quot;gui/$(id -u)/local.clash-traffic.collector&quot;
+ls -l &quot;/var/run/clash-verge-service/users/$(id -u)/verge-mihomo.sock&quot;
 ls -l /tmp/verge/verge-mihomo.sock
 lsof -nP -iTCP:19797 -sTCP:LISTEN
 tail -n 30 &quot;$HOME/Library/Application Support/ClashTraffic/service.log&quot;
@@ -210,7 +212,7 @@ tail -n 30 &quot;$HOME/Library/Application Support/ClashTraffic/service.log&quot
 </tr>
 <tr>
 <td><code>--socket</code></td>
-<td><code>/tmp/verge/verge-mihomo.sock</code></td>
+<td>默认按第 2 节的顺序尝试新旧路径。显式指定时只使用该路径</td>
 </tr>
 <tr>
 <td><code>--verge-dir</code></td>

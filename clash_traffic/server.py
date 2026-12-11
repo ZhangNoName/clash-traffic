@@ -186,7 +186,7 @@ def main():
     parser = argparse.ArgumentParser(description="Clash Verge 本地代理流量统计")
     parser.add_argument("--data-dir", type=Path, default=DEFAULT_DATA)
     parser.add_argument("--verge-dir", type=Path, default=DEFAULT_VERGE)
-    parser.add_argument("--socket", default="/tmp/verge/verge-mihomo.sock")
+    parser.add_argument("--socket", help="Mihomo Unix socket 路径，默认自动兼容新旧路径")
     parser.add_argument("--port", type=int, default=19797)
     args = parser.parse_args()
     os.umask(0o077)
