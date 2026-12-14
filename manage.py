@@ -20,7 +20,32 @@ LABEL = "local.clash-traffic.collector"
 PLIST = Path.home() / "Library/LaunchAgents" / (LABEL + ".plist")
 TARGET = f"gui/{os.getuid()}/{LABEL}"
 APP = Path.home() / "Applications/Clash 流量簿.app"
+SYSTEM_APP = Path("/Applications/Clash 流量簿.app")
 URL = "http://127.0.0.1:19797"
+
+
+def latest_app():
+    """Prefer the highest installed version and build, then /Applications on ties."""
+    candidates = {}
+    for app in (SYSTEM_APP, APP):
+        try:
+            with (app / "Contents/Info.plist").open("rb") as stream:
+                info = plistlib.load(stream)
+            if info.get("CFBundleIdentifier") not in ("local.clash-traffic.app", "local.clash-traffic.launcher"):
+                continue
+            version = tuple(map(int, info["CFBundleShortVersionString"].split(".")))
+            build = int(info["CFBundleVersion"])
+        except (OSError, ValueError, KeyError, TypeError, AttributeError, plistlib.InvalidFileException):
+            continue
+        candidates[app] = (version, build)
+    return max(candidates, key=candidates.get, default=None)
+
+
+def remove_user_app():
+    if APP.is_symlink():
+        APP.unlink()
+    elif APP.exists():
+        shutil.rmtree(APP)
 
 
 def run(args, check=True):
@@ -59,6 +84,8 @@ def start():
 
 
 def make_app():
+    if APP.is_symlink():
+        APP.unlink()  # Never write the browser launcher into a linked native app.
     macos = APP / "Contents/MacOS"
     resources = APP / "Contents/Resources"
     macos.mkdir(parents=True, exist_ok=True)
@@ -91,12 +118,12 @@ def install():
     native = SOURCE.parent / "Clash 流量簿.app"
     if native.exists():
         stop()
-        if APP.exists():
+        if APP.exists() and not APP.is_symlink():
             with (APP / "Contents/Info.plist").open("rb") as stream:
                 bundle_id = plistlib.load(stream).get("CFBundleIdentifier")
             if bundle_id not in ("local.clash-traffic.launcher", "local.clash-traffic.app"):
                 raise SystemExit("目标位置存在其他应用，请自行选择安装位置。")
-            shutil.rmtree(APP)
+        remove_user_app()
         shutil.copytree(native, APP, symlinks=True)
         run(["/usr/bin/open", APP])
         print("已安装独立桌面版：" + str(APP))
@@ -148,16 +175,15 @@ def main():
     elif command == "status":
         run(["/bin/launchctl", "print", TARGET], check=False)
     elif command == "open":
-        if APP.exists():
-            run(["/usr/bin/open", APP])
-        elif Path("/Applications/Clash 流量簿.app").exists():
-            run(["/usr/bin/open", "/Applications/Clash 流量簿.app"])
+        app = latest_app()
+        if app:
+            run(["/usr/bin/open", app])
         else:
             start();run(["/usr/bin/open", URL])
     elif command == "uninstall":
         stop()
         PLIST.unlink(missing_ok=True)
-        if APP.exists():shutil.rmtree(APP)
+        remove_user_app()
         for path in (BASE / "app", BASE / "venv"):
             if path.exists():shutil.rmtree(path)
         print("后台服务、启动项和入口已卸载；历史与配置保留在 " + str(BASE))

@@ -70,6 +70,9 @@ class Collector(threading.Thread):
 
 class Server(ThreadingHTTPServer):
     daemon_threads = True
+    # WebKit requests the Next.js chunks and initial API data in a burst.
+    # The default queue of five can reset connections before accept() runs.
+    request_queue_size = 64
 
 
 def handler(store, collector, csrf, port):

@@ -70,7 +70,13 @@ function TrafficProvider({ children }: { children: ReactNode }) {
   });
   useEffect(() => {
     let live = true;
-    api<Preferences>("/api/preferences")
+    client
+      .fetchQuery({
+        queryKey: ["preferences"],
+        queryFn: ({ signal }) => api<Preferences>("/api/preferences", { signal }),
+        staleTime: 0,
+        retry: 1,
+      })
       .then((p) => {
         if (live) {
           setPrefs(p);
@@ -89,7 +95,7 @@ function TrafficProvider({ children }: { children: ReactNode }) {
     return () => {
       live = false;
     };
-  }, []);
+  }, [client]);
   useEffect(() => {
     const pop = () => set(readFilters(location.search, prefsRef.current));
     window.addEventListener("popstate", pop);

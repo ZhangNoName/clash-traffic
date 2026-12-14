@@ -4,6 +4,7 @@ import tempfile
 import threading
 import time
 import unittest
+from concurrent.futures import ThreadPoolExecutor
 from http.client import HTTPConnection
 from http.server import BaseHTTPRequestHandler
 from pathlib import Path
@@ -65,6 +66,22 @@ class HTTPTests(unittest.TestCase):
         self.assertEqual(json.loads(data)['csrf'],'test-csrf')
         self.assertEqual(headers['Cache-Control'],'no-store');self.assertIn("frame-ancestors 'none'",headers['Content-Security-Policy'])
         self.assertNotIn('Access-Control-Allow-Origin',headers)
+    def test_concurrent_dashboard_startup(self):
+        # Reproduce the burst of scripts, styles and initial API reads, even
+        # on a checkout where Next.js has not yet built its static chunks.
+        paths = ["/app.js", "/style.css", "/vendor/flatpickr/flatpickr.min.js"] * 4
+        paths += ["/", "/api/status", "/api/preferences"]
+        ready = threading.Barrier(len(paths), timeout=5)
+
+        def load(path):
+            ready.wait()
+            code, _, data = self.call(path)
+            self.assertEqual(code, 200, path)
+            self.assertTrue(data, path)
+
+        with ThreadPoolExecutor(max_workers=len(paths)) as pool:
+            list(pool.map(load, paths))
+
     def test_host_rebinding_rejected(self):
         self.assertEqual(self.call('/api/summary',headers={'Host':'attacker.example'})[0],403)
     def test_cross_origin_and_missing_token_rejected(self):

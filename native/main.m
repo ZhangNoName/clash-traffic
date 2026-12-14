@@ -12,6 +12,7 @@ static NSString * const HomeURL = @"http://127.0.0.1:19797";
 @property(strong) NSProgressIndicator *spinner;
 @property(assign) NSInteger attempts;
 @property(assign) BOOL starting;
+@property(assign) BOOL waitingForService;
 @property(strong) NSStatusItem *statusItem;
 @property(strong) NSTimer *statusTimer;
 @property(strong) NSMenuItem *statusHeading;
@@ -191,6 +192,11 @@ static NSString * const HomeURL = @"http://127.0.0.1:19797";
         double upload=[status[@"upload_speed"] isKindOfClass:[NSNumber class]]?[status[@"upload_speed"] doubleValue]:0;
         dispatch_async(dispatch_get_main_queue(), ^{
             self.pollingStatus=NO;
+            // A slow login can outlast the initial readiness checks. The UI
+            // only needs the local API, even while Mihomo is disconnected.
+            if (self.waitingForService && status[@"collector_alive"] != nil) {
+                [self loadDashboard];
+            }
             self.statusHeading.title=online?@"Clash 流量簿 · 记录中":@"Clash 流量簿 · 采集暂停";
             self.statusRate.title=online?[NSString stringWithFormat:@"↓ %@    ↑ %@",[self formatRate:download],[self formatRate:upload]]:@"上传 / 下载速率暂不可用";
             self.statusItem.button.toolTip=[NSString stringWithFormat:@"%@\n%@",self.statusHeading.title,self.statusRate.title];
@@ -244,14 +250,23 @@ static NSString * const HomeURL = @"http://127.0.0.1:19797";
 }
 - (void)startRecording:(id)sender {
     if (self.starting || self.stopping) return;
+    self.waitingForService=NO;
     self.starting=YES;self.attempts=0;
+    if (self.webView.hidden) {
+        self.loadingLabel.stringValue=@"正在启动本地流量记录器…";
+        [self.spinner startAnimation:nil];
+    }
     dispatch_async(dispatch_get_global_queue(QOS_CLASS_UTILITY,0), ^{
         BOOL ok=[self installService];
         dispatch_async(dispatch_get_main_queue(), ^{
-            if (!ok) { self.starting=NO;self.loadingLabel.stringValue=@"后台服务安装失败，请确认应用已复制到可写的应用程序目录。";return; }
+            if (!ok) { self.starting=NO;[self.spinner stopAnimation:nil];self.loadingLabel.stringValue=@"后台服务安装失败，请确认应用已复制到可写的应用程序目录。";return; }
             [self checkReady];
         });
     });
+}
+- (void)loadDashboard {
+    self.waitingForService=NO;
+    [self.webView loadRequest:[NSURLRequest requestWithURL:[NSURL URLWithString:HomeURL]]];
 }
 - (void)checkReady {
     self.attempts++;
@@ -261,7 +276,7 @@ static NSString * const HomeURL = @"http://127.0.0.1:19797";
         dispatch_async(dispatch_get_main_queue(), ^{
             if (!error && [(NSHTTPURLResponse *)response statusCode]==200) {
                 self.starting=NO;
-                [self.webView loadRequest:[NSURLRequest requestWithURL:[NSURL URLWithString:HomeURL]]];return;
+                [self loadDashboard];return;
             }
             if (self.attempts<45) {
                 if (self.attempts%10==0) {
@@ -270,7 +285,8 @@ static NSString * const HomeURL = @"http://127.0.0.1:19797";
                 dispatch_after(dispatch_time(DISPATCH_TIME_NOW,(int64_t)(0.4*NSEC_PER_SEC)),dispatch_get_main_queue(), ^{[self checkReady];});
             } else {
                 self.starting=NO;[self.spinner stopAnimation:nil];
-                self.loadingLabel.stringValue=@"记录器尚未响应。可从“记录服务”菜单重新启动，或检查系统的后台项目设置。";
+                self.waitingForService=YES;
+                self.loadingLabel.stringValue=@"正在等待记录器响应，将自动重试。若长时间未连接，请检查系统后台项目设置。";
             }
         });
     }];[task resume];
@@ -320,6 +336,8 @@ static NSString * const HomeURL = @"http://127.0.0.1:19797";
 }
 - (void)stopRecording:(id)sender {
     if(self.starting || self.stopping)return;
+    self.waitingForService=NO;
+    if (self.webView.hidden) self.loadingLabel.stringValue=@"后台记录已停止，可从“记录服务”菜单重新启动。";
     self.stopping=YES;
     dispatch_async(dispatch_get_global_queue(QOS_CLASS_UTILITY,0), ^{
         [self stopService];
