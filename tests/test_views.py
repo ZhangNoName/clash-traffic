@@ -40,6 +40,33 @@ class ViewTests(unittest.TestCase):
         partial=self.store.summary({'from':'2024-02-29T23:58','to':'2024-02-29T23:59'})
         self.assertEqual(partial['total']['upload'],0)
         self.assertEqual(partial['daily'][0]['duration'],60)
+    def test_minute_pages_keep_full_range_totals_and_filters(self):
+        params = {**self.p, 'granularity':'minute', 'app':'family:openai'}
+        first = self.store.summary({**params, 'series_page':'0'})
+        last = self.store.summary({**params, 'series_page':'28'})
+        self.assertEqual(first['series_pages'], 29)
+        self.assertEqual(last['series_page'], 28)
+        self.assertEqual(first['total']['download'], 600)
+        for field in ('total', 'daily', 'ranking'):
+            self.assertEqual(first[field], last[field])
+        self.assertEqual(len(first['series']), 1440)
+        self.assertEqual(sum(p['download'] for p in first['series']), 0)
+        self.assertEqual(last['series'][-1]['download'], 600)
+        self.assertEqual(last['series'][-1]['coverage'], 60)
+        for value in ('-1', '29', 'oops'):
+            with self.assertRaises(ValueError):
+                self.store.summary({**params, 'series_page':value})
+
+    def test_minute_pages_split_at_exclusive_boundary(self):
+        params = {'from':'2024-02-28T23:59', 'to':'2024-03-01T00:00', 'granularity':'minute'}
+        first = self.store.summary({**params, 'series_page':0})
+        last = self.store.summary({**params, 'series_page':1})
+        self.assertEqual(first['series'][-1]['time'][11:16], '23:58')
+        self.assertEqual(len(last['series']), 1)
+        self.assertEqual(last['series'][0]['download'], last['total']['download'])
+        self.assertEqual(last['daily'][0]['duration'], 60)
+        self.assertEqual(last['daily'][1]['coverage'], 60)
+
     def test_preferences_persist_and_validate(self):
         self.store.save_preferences({'chart_type':'line'})
         self.assertEqual(Store(self.store.path).preferences()['chart_type'],'line')

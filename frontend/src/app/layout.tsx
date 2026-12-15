@@ -1,6 +1,5 @@
 import type { Metadata } from "next";
 import { Providers } from "@/components/store";
-import { Shell } from "@/components/shell";
 import "./globals.css";
 export const metadata: Metadata = {
   title: "Clash 流量簿",
@@ -14,9 +13,7 @@ export default function RootLayout({
   return (
     <html lang="zh-CN">
       <body>
-        <Providers>
-          <Shell>{children}</Shell>
-        </Providers>
+        <Providers>{children}</Providers>
       </body>
     </html>
   );

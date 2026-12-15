@@ -66,6 +66,15 @@ class HTTPTests(unittest.TestCase):
         self.assertEqual(json.loads(data)['csrf'],'test-csrf')
         self.assertEqual(headers['Cache-Control'],'no-store');self.assertIn("frame-ancestors 'none'",headers['Content-Security-Policy'])
         self.assertNotIn('Access-Control-Allow-Origin',headers)
+    def test_static_head_has_no_body_and_never_queries_usage(self):
+        status, headers, body = self.call('/', 'HEAD')
+        self.assertEqual(status, 200)
+        self.assertEqual(int(headers['Content-Length']), len(self.call('/')[2]))
+        self.assertEqual(body, b'')
+        with patch.object(self.store, 'summary') as summary:
+            self.assertEqual(self.call('/api/summary', 'HEAD')[0], 405)
+            summary.assert_not_called()
+
     def test_concurrent_dashboard_startup(self):
         # Reproduce the burst of scripts, styles and initial API reads, even
         # on a checkout where Next.js has not yet built its static chunks.

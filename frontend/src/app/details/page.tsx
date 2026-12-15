@@ -1,4 +1,1 @@
-import { DetailsPage } from "@/components/details";
-export default function Page() {
-  return <DetailsPage />;
-}
+export { Shell as default } from "@/components/shell";

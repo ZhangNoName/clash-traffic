@@ -1,5 +1,4 @@
 "use client";
-import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
   ChartNoAxesColumnIncreasing,
@@ -13,16 +12,58 @@ import {
 } from "lucide-react";
 import { useTraffic } from "./store";
 import { bytes, query } from "@/lib/model";
+import { navigate } from "@/lib/navigation";
+import { Overview } from "./overview";
+import { DetailsPage } from "./details";
+import { MappingPage } from "./mapping";
+import { SettingsPage } from "./settings";
+import { AboutPage } from "./about";
+
 const links = [
-  { href: "/", label: "流量总览", icon: LayoutDashboard, id: "overview" },
-  { href: "/details/", label: "流量明细", icon: ListFilter, id: "details" },
-  { href: "/mapping/", label: "归属管理", icon: Network, id: "manage" },
-  { href: "/settings/", label: "存储设置", icon: Settings2, id: "settings" },
-  { href: "/about/", label: "统计说明", icon: Info, id: "about" },
+  {
+    href: "/",
+    label: "流量总览",
+    icon: LayoutDashboard,
+    id: "overview",
+    view: Overview,
+  },
+  {
+    href: "/details/",
+    label: "流量明细",
+    icon: ListFilter,
+    id: "details",
+    view: DetailsPage,
+  },
+  {
+    href: "/mapping/",
+    label: "归属管理",
+    icon: Network,
+    id: "manage",
+    view: MappingPage,
+  },
+  {
+    href: "/settings/",
+    label: "存储设置",
+    icon: Settings2,
+    id: "settings",
+    view: SettingsPage,
+  },
+  {
+    href: "/about/",
+    label: "统计说明",
+    icon: Info,
+    id: "about",
+    view: AboutPage,
+  },
 ];
-export function Shell({ children }: { children: React.ReactNode }) {
+export function Shell() {
   const path = usePathname(),
     { filters, status, error, notice, ready } = useTraffic();
+  const active =
+    links.find(
+      ({ href }) => href === (path.endsWith("/") ? path : path + "/"),
+    ) ?? links[0];
+  const View = active.view;
   const live = !!(
     status?.connected &&
     status.collector_alive &&
@@ -35,34 +76,29 @@ export function Shell({ children }: { children: React.ReactNode }) {
         跳转到内容
       </a>
       <aside className="sidebar">
-        <Link href={ready ? "/?" + query(filters) : "/"} className="brand">
+        <a
+          onClick={navigate}
+          href={ready ? "/?" + query(filters) : "/"}
+          className="brand"
+        >
           <span className="brand-mark">
             <ChartNoAxesColumnIncreasing />
           </span>
           <span>Clash 流量簿</span>
-        </Link>
+        </a>
         <nav aria-label="主导航">
           {links.map(({ href, label, icon: Icon, id }) => (
-            <Link
+            <a
               key={href}
+              onClick={navigate}
               id={id}
               href={ready ? href + "?" + query(filters) : href}
-              prefetch
-              className={
-                "nav-item " +
-                (path.replace(/\/$/, "") === href.replace(/\/$/, "")
-                  ? "active"
-                  : "")
-              }
-              aria-current={
-                path.replace(/\/$/, "") === href.replace(/\/$/, "")
-                  ? "page"
-                  : undefined
-              }
+              className={id === active.id ? "nav-item active" : "nav-item"}
+              aria-current={id === active.id ? "page" : undefined}
             >
               <Icon className="size-5" />
               <span>{label}</span>
-            </Link>
+            </a>
           ))}
         </nav>
         <div className="sidebar-status">
@@ -95,7 +131,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
           </div>
         )}
         {ready ? (
-          children
+          <View />
         ) : (
           <div className="page-stack" role="status">
             <div className="h-24 rounded-xl bg-muted animate-pulse" />

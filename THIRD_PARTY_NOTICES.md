@@ -15,6 +15,6 @@ Flatpickr JS, CSS and Chinese locale were copied from the npm `flatpickr-4.6.13.
 
 ## Next.js frontend (0.2.0)
 
-The new frontend uses Next.js 16.3.5, React/React DOM 19.3.0, shadcn/ui new-york-v4 source components, Radix UI, Tailwind CSS 4, React Day Picker, date-fns, TanStack Query, Recharts and Lucide icons. Exact dependency versions are locked in `frontend/package-lock.json`. Full available dependency notices, including build dependencies, are bundled in `FRONTEND_LICENSES.txt`. shadcn source is MIT-licensed; see `frontend/SHADCN_LICENSE.md`.
+The new frontend uses Next.js 16.3.5, React/React DOM 19.3.0, shadcn/ui new-york-v4 source components, Radix UI, Tailwind CSS 4, React Day Picker, date-fns, TanStack Query, Apache ECharts and Lucide icons. Exact dependency versions are locked in `frontend/package-lock.json`. Full available dependency notices, including build dependencies, are bundled in `FRONTEND_LICENSES.txt`. shadcn source is MIT-licensed; see `frontend/SHADCN_LICENSE.md`.
 
 shadcn components were obtained from the official `https://ui.shadcn.com/r/styles/new-york-v4/{component}.json` registry on 2026-09-12. Local changes include utility imports, Chinese close labels, heading semantics, theme and control sizing. Flatpickr remains only in the legacy compatibility assets and is not loaded by the Next frontend.

@@ -132,7 +132,7 @@ class StorageTests(unittest.TestCase):
     def test_time_granularity_and_range_validation(self):
         for g,n in [('minute',60),('quarter',4),('hour',1),('day',1)]:
             self.assertEqual(len(self.store.summary(dict(self.params,granularity=g))['series']),n)
-        with self.assertRaises(ValueError):self.store.summary(dict(self.params,to='2026-09-13T10:00'))
+        self.assertEqual(len(self.store.summary(dict(self.params,to='2026-09-13T10:00'))['series']),1440)
         with self.assertRaises(ValueError):self.store.summary(dict(self.params,to=self.params['from']))
     def test_cleanup_range_preserves_outside_and_settings(self):
         self.record();row=self.row();row['minute']+=3600;self.record(row)

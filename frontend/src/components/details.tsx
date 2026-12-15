@@ -1,8 +1,8 @@
 "use client";
 import { useState } from "react";
+import { navigate } from "@/lib/navigation";
 import { useQuery } from "@tanstack/react-query";
 import { Download, Layers, ArrowUpRight } from "lucide-react";
-import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -115,14 +115,15 @@ function Sources({
         />
         <div className="flex justify-end">
           <Button variant="outline" asChild>
-            <Link
+            <a
+              onClick={navigate}
               href={
                 "/mapping/?" + query(filters, { mapping_node: row.node_key })
               }
             >
               修改订阅归属
               <ArrowUpRight className="size-4" />
-            </Link>
+            </a>
           </Button>
         </div>
       </DialogContent>

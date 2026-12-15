@@ -1,22 +1,14 @@
 "use client";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import {
   ArrowDown,
   ArrowUp,
   ArrowUpRight,
-  BarChart3,
-  TrendingUp,
+  ChevronLeft,
+  ChevronRight,
 } from "lucide-react";
-import {
-  ComposedChart,
-  Bar,
-  Line,
-  XAxis,
-  YAxis,
-  CartesianGrid,
-  Tooltip,
-  ResponsiveContainer,
-} from "recharts";
+import { TrendChart } from "./trend-chart";
+import { initialWindow, peakIndex, trendPoints } from "@/lib/trend";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -25,12 +17,10 @@ import { Choice, FiltersBar, QueryNotice } from "./controls";
 import { useSummary, useTraffic } from "./store";
 import {
   bytes,
-  chartCeiling,
   period,
   pointInfo,
   stamp,
   iso,
-  grains,
   grainNames,
   disambiguate,
   type Summary,
@@ -196,76 +186,23 @@ export function TrafficCalendar({
     </Card>
   );
 }
-type PlotPoint = Point & {
-  label: string;
-  up: number | null;
-  down: number | null;
-  coverageLabel: string;
-};
-function ChartTooltip({
-  active,
-  payload,
+function Trend({
+  data,
+  disabled,
+  onPage,
 }: {
-  active?: boolean;
-  payload?: readonly { payload: PlotPoint }[];
+  data: Summary;
+  disabled: boolean;
+  onPage: (page: number) => void;
 }) {
-  if (!active || !payload?.[0]) return null;
-  const p = payload[0].payload;
-  return (
-    <div className="chart-tooltip">
-      <strong>{p.time.slice(0, 16).replace("T", " ")}</strong>
-      <span>下载 {bytes(p.download)}</span>
-      <span>上传 {bytes(p.upload)}</span>
-      <span className="text-muted-foreground">{p.coverageLabel}</span>
-    </div>
-  );
-}
-function Trend({ data, disabled }: { data: Summary; disabled: boolean }) {
   const { filters: f, setFilters, preference, csrf, notify } = useTraffic(),
     [chosen, setChosen] = useState<string | null>(null);
-  const plots: PlotPoint[] = data.series.map((p) => {
-    const v = pointInfo(
-      p,
-      data.from,
-      data.to,
-      Date.now(),
-      grains[data.granularity],
-    );
-    return {
-      ...p,
-      label:
-        data.granularity === "day"
-          ? p.time.slice(5, 10).replace("-", "/")
-          : p.time.slice(11, 16),
-      up: v.future || v.missing ? null : p.upload,
-      down: v.future || v.missing ? null : p.download,
-      coverageLabel: v.future
-        ? "未到达"
-        : v.missing
-          ? "无采集记录"
-          : v.partial
-            ? "部分记录"
-            : "有采集记录",
-    };
-  });
+  const plots = useMemo(() => trendPoints(data), [data]);
+  const [window, setWindow] = useState(() => initialWindow(plots));
+  const visible = plots.slice(window.startValue, window.endValue + 1);
   const current =
-    plots.find((p) => p.time === chosen) ||
-    plots.reduce(
-      (a, b) => (a.upload + a.download > b.upload + b.download ? a : b),
-      plots[0],
-    );
-  const currentInfo = current
-    ? pointInfo(
-        current,
-        data.from,
-        data.to,
-        Date.now(),
-        grains[data.granularity],
-      )
-    : null;
-  const max = chartCeiling(
-    Math.max(1, ...plots.map((p) => p.upload + p.download)),
-  );
+    visible.find((p) => p.time === chosen) ?? visible[peakIndex(visible)];
+  const page = data.series_page;
   return (
     <Card className="trend-card">
       <CardHeader className="panel-heading">
@@ -312,102 +249,54 @@ function Trend({ data, disabled }: { data: Summary; disabled: boolean }) {
         </div>
       </CardHeader>
       <CardContent>
-        <div className="chart-scroll">
-          <div
-            className="traffic-chart"
-            style={{
-              minWidth: plots.length > 40 ? plots.length * 18 : undefined,
-            }}
-            aria-label={"流量" + (f.chart_type === "bar" ? "柱状图" : "折线图")}
-          >
-            <ResponsiveContainer width="100%" height={285}>
-              <ComposedChart
-                data={plots}
-                margin={{ top: 12, right: 12, left: 0, bottom: 8 }}
-                onClick={(e) => {
-                  if (!disabled && e?.activeLabel) {
-                    const p = plots.find((x) => x.time === e.activeLabel);
-                    if (p) setChosen(p.time);
-                  }
-                }}
-                accessibilityLayer
+        {data.series_pages > 1 && (
+          <div className="flex flex-wrap items-center justify-between gap-2 pb-3 text-sm text-muted-foreground">
+            <span>
+              {iso(plots[0].start).replace("T", " ")} 至{" "}
+              {iso(plots[plots.length - 1].end).replace("T", " ")}
+            </span>
+            <div className="flex items-center gap-1">
+              <Button
+                aria-label="上一段趋势"
+                size="icon-sm"
+                variant="ghost"
+                disabled={disabled || page === 0}
+                onClick={() => onPage(page - 1)}
               >
-                <CartesianGrid vertical={false} stroke="#e8eee9" />
-                <XAxis
-                  dataKey="time"
-                  tickFormatter={(v) =>
-                    data.granularity === "day"
-                      ? String(v).slice(5, 10).replace("-", "/")
-                      : String(v).slice(11, 16)
-                  }
-                  tickLine={false}
-                  axisLine={false}
-                  minTickGap={25}
-                  tick={{ fill: "#758278", fontSize: 13 }}
-                />
-                <YAxis
-                  tickFormatter={bytes}
-                  domain={[0, max]}
-                  ticks={[0, 0.25, 0.5, 0.75, 1].map((v) => v * max)}
-                  tickLine={false}
-                  axisLine={false}
-                  width={76}
-                  tick={{ fill: "#758278", fontSize: 13 }}
-                />
-                <Tooltip
-                  content={<ChartTooltip />}
-                  cursor={{ fill: "#17765f08" }}
-                />
-                {f.chart_type === "bar" ? (
-                  <>
-                    <Bar
-                      dataKey="down"
-                      name="下载"
-                      fill="#38836a"
-                      stackId="traffic"
-                      maxBarSize={32}
-                      isAnimationActive={false}
-                    />
-                    <Bar
-                      dataKey="up"
-                      name="上传"
-                      fill="#a797cd"
-                      stackId="traffic"
-                      maxBarSize={32}
-                      radius={[3, 3, 0, 0]}
-                      isAnimationActive={false}
-                    />
-                  </>
-                ) : (
-                  <>
-                    <Line
-                      type="linear"
-                      dataKey="down"
-                      name="下载"
-                      stroke="#38836a"
-                      strokeWidth={2.5}
-                      dot={{ r: 3 }}
-                      activeDot={{ r: 5 }}
-                      connectNulls={false}
-                      isAnimationActive={false}
-                    />
-                    <Line
-                      type="linear"
-                      dataKey="up"
-                      name="上传"
-                      stroke="#a797cd"
-                      strokeWidth={2.5}
-                      dot={{ r: 3 }}
-                      activeDot={{ r: 5 }}
-                      connectNulls={false}
-                      isAnimationActive={false}
-                    />
-                  </>
-                )}
-              </ComposedChart>
-            </ResponsiveContainer>
+                <ChevronLeft />
+              </Button>
+              <select
+                aria-label="趋势页码"
+                disabled={disabled}
+                value={page}
+                onChange={(e) => onPage(Number(e.target.value))}
+              >
+                {Array.from({ length: data.series_pages }, (_, i) => (
+                  <option key={i} value={i}>
+                    {i + 1} / {data.series_pages}
+                  </option>
+                ))}
+              </select>
+              <Button
+                aria-label="下一段趋势"
+                size="icon-sm"
+                variant="ghost"
+                disabled={disabled || page + 1 === data.series_pages}
+                onClick={() => onPage(page + 1)}
+              >
+                <ChevronRight />
+              </Button>
+            </div>
           </div>
-        </div>
+        )}
+        <TrendChart
+          points={plots}
+          type={f.chart_type}
+          daily={data.granularity === "day"}
+          disabled={disabled}
+          onChoose={setChosen}
+          onZoom={setWindow}
+        />
         <div className="chart-detail">
           {current && (
             <>
@@ -418,7 +307,7 @@ function Trend({ data, disabled }: { data: Summary; disabled: boolean }) {
                 disabled={disabled}
                 onChange={(e) => setChosen(e.target.value)}
               >
-                {plots.map((p) => (
+                {visible.map((p) => (
                   <option key={p.time} value={p.time}>
                     {p.time.slice(5, 16).replace("T", " ")}
                   </option>
@@ -432,19 +321,18 @@ function Trend({ data, disabled }: { data: Summary; disabled: boolean }) {
               <Button
                 size="sm"
                 variant="ghost"
-                disabled={disabled || currentInfo?.future}
+                disabled={disabled || current.future}
                 onClick={() => {
-                  if (currentInfo)
-                    setFilters({
-                      from: iso(currentInfo.start),
-                      to: iso(currentInfo.end),
-                      granularity:
-                        data.granularity === "day"
-                          ? "hour"
-                          : data.granularity === "hour"
-                            ? "minute"
-                            : data.granularity,
-                    });
+                  setFilters({
+                    from: iso(current.start),
+                    to: iso(current.end),
+                    granularity:
+                      data.granularity === "day"
+                        ? "hour"
+                        : data.granularity === "hour"
+                          ? "minute"
+                          : data.granularity,
+                  });
                 }}
               >
                 查看时段
@@ -515,7 +403,10 @@ function Ranking({ data, disabled }: { data: Summary; disabled: boolean }) {
   );
 }
 export function Overview() {
-  const q = useSummary();
+  const { filters } = useTraffic();
+  const scope = [filters.from, filters.to, filters.granularity].join("/");
+  const [page, setPage] = useState<{ scope: string; index: number }>();
+  const q = useSummary(page?.scope === scope ? page.index : undefined);
   return (
     <div className="page-stack">
       <FiltersBar />
@@ -534,7 +425,17 @@ export function Overview() {
             </p>
           )}
           <div className="analysis-grid">
-            <Trend data={q.data} disabled={q.isPlaceholderData || !!q.error} />
+            <Trend
+              key={[
+                q.data.from,
+                q.data.to,
+                q.data.granularity,
+                q.data.series_page,
+              ].join("/")}
+              data={q.data}
+              disabled={q.isPlaceholderData || !!q.error}
+              onPage={(index) => setPage({ scope, index })}
+            />
             <Ranking
               data={q.data}
               disabled={q.isPlaceholderData || !!q.error}

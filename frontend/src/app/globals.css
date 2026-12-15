@@ -394,22 +394,9 @@
 .chart-legend span + span i {
   background: #a797cd;
 }
-.chart-scroll {
-  overflow-x: auto;
-}
 .traffic-chart {
   width: 100%;
   height: 285px;
-}
-.chart-tooltip {
-  display: grid;
-  gap: 8px;
-  border: 1px solid #dde8df;
-  background: #fffffff5;
-  padding: 16px;
-  border-radius: 12px;
-  box-shadow: 0 8px 30px #243c2318;
-  font-size: 14px;
 }
 .chart-detail {
   border-top: 1px solid #edf1ed;

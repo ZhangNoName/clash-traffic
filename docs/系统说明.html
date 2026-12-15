@@ -85,7 +85,7 @@ Clash Verge / Mihomo                   │ 每秒只读 GET /connections
 <p>没有远端数据库或云端同步；运行时无需第三方 CDN、字体服务或账户。Python、PyYAML 与前端资源随应用打包，WebKit 使用系统框架。</p>
 <h2 id="3-nextjs-shadcnui">3. Next.js 与 shadcn/ui</h2>
 <p>0.2.0 使用 Next.js 16.3.5 + React 19.3.0 + TypeScript。前端以 <code>output: export</code> 构建，运行时不启动 Node.js，也不使用 Server Actions 或动态服务端路由。Python 提供所有统计与写入 API，SQLite schema 和流量算法保持原样。</p>
-<p>shadcn/ui 的 new-york-v4 组件源码来自官方 registry，存放于 <code>frontend/src/components/ui</code>，不是运行时 CDN。使用 Button、Card、Dialog、AlertDialog、Select、Tabs、Input、Label、Badge、Table、Popover、Calendar 等组件；Radix UI 处理弹窗焦点、键盘和下拉交互，React Day Picker 提供中文日历。Tailwind CSS 4 和全局主题统一绿色配色、大字号与间距。图表使用 Recharts 3；日历热力图为带日期按钮和可访问标签的 React 业务组件。</p>
+<p>shadcn/ui 的 new-york-v4 组件源码来自官方 registry，存放于 <code>frontend/src/components/ui</code>，不是运行时 CDN。使用 Button、Card、Dialog、AlertDialog、Select、Tabs、Input、Label、Badge、Table、Popover、Calendar 等组件；Radix UI 处理弹窗焦点、键盘和下拉交互，React Day Picker 提供中文日历。Tailwind CSS 4 和全局主题统一绿色配色、大字号与间距。流量趋势使用 Apache ECharts 6 的 Canvas 渲染器；日历热力图为带日期按钮和可访问标签的 React 业务组件。</p>
 <p>共享根布局持有侧栏与 TanStack Query。总览、明细、归属、存储和说明采用客户端路由；筛选参数随 URL 保留，统计查询缓存 10 秒，活动页面每 5 秒刷新。过期查询可以展示上次结果，但会显式提示并禁用旧结果上的下钻操作。偏好读写沿用现有 API，写入串行处理，失败显示提示。</p>
 <p>Python <code>web_assets.py</code> 在启动时建立导出资源白名单。<code>/details/</code> 等路径映射到对应 <code>index.html</code>，Next 的 JS/CSS 和路由数据一同本地提供。内联启动脚本使用 SHA-256 CSP 哈希许可，未开放 <code>unsafe-inline</code> 脚本或 <code>unsafe-eval</code>；主机、Origin、CSRF 校验继续保留。</p>
 <p>构建产物位于 <code>clash_traffic/static/ui</code>，普通源码运行直接读取此目录。原有单页文件仅保留为构建缺失时的开发兼容入口，桌面打包要求 Next 导出存在。旧 Flatpickr 不参与新界面。</p>
@@ -138,7 +138,7 @@ Clash Verge / Mihomo                   │ 每秒只读 GET /connections
 </table>
 <p>当前 schema 版本为 1，SQLite 使用 WAL、<code>synchronous=NORMAL</code>。每轮采样在事务内累计，文件锁防止同一数据目录重复运行。单进程中通过锁协调采集、查询与清理。</p>
 <p>分钟用 Unix epoch 存储，查询和展示统一使用 Asia/Shanghai。前端日期选择只传 <code>YYYY-MM-DDTHH:MM</code> 的墙上时间，后端解释为北京时间；不会把浏览器本地时区的 UTC 偏移混入接口。</p>
-<p>查询范围为左闭右开 <code>[from,to)</code>，1 分钟至 366 天。粒度为 minute、quarter、hour、day；auto 在两天以内按小时，否则按天。细粒度超过 400 个时段会拒绝查询。旧版仅日期参数的结束日期仍按包含整天兼容；当前界面始终发送日期加时间。</p>
+<p>查询范围为左闭右开 <code>[from,to)</code>，1 分钟至 366 天。粒度为 minute、quarter、hour、day；auto 在两天以内按小时，否则按天。趋势按每页最多 1,440 个时段返回。接口参数 <code>series_page</code> 从 0 开始，省略时选中当前时间所在页，超出范围时选最近的一页。响应中的 <code>series_page</code> 和 <code>series_pages</code> 分别表示当前页和总页数。只有 <code>series</code> 分页，摘要、日历和排行始终覆盖完整查询范围。旧版仅日期参数的结束日期仍按包含整天兼容；当前界面始终发送日期加时间。</p>
 <p>采集覆盖表示记录器在线时间，不代表实际网络字节完整率，也不受应用/节点筛选影响。</p>
 <h2 id="6">6. 本地接口</h2>
 <table>

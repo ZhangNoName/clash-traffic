@@ -29,6 +29,8 @@ export type Summary = {
   };
   daily: Point[];
   series: Point[];
+  series_page: number;
+  series_pages: number;
   ranking: { id: string; name: string; upload: number; download: number }[];
   events: { start: number; end: number; kind: string }[];
   granularity: Exclude<Filters["granularity"], "auto">;

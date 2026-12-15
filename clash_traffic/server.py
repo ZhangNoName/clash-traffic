@@ -97,6 +97,8 @@ def handler(store, collector, csrf, port):
             if download:
                 self.send_header("Content-Disposition", 'attachment; filename="clash-traffic.csv"')
             self.end_headers()
+            if self.command == "HEAD":
+                return
             try:
                 self.wfile.write(body)
             except (BrokenPipeError, ConnectionResetError):
@@ -108,10 +110,16 @@ def handler(store, collector, csrf, port):
                 return False
             return True
 
+        def do_HEAD(self):
+            self.do_GET()
+
         def do_GET(self):
             if not self.valid_host():
                 return
             url = urlparse(self.path)
+            # Next requests static route metadata. Avoid running API queries for HEAD.
+            if self.command == "HEAD" and url.path.startswith("/api/"):
+                return self.send({"error": "仅支持 GET"}, status=405)
             params = {k: v[-1] for k, v in parse_qs(url.query).items()}
             try:
                 if url.path == "/api/status":

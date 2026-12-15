@@ -183,6 +183,25 @@ class Store:
             raise ValueError("无效分组")
         gid, gname = {"app": ("display_app_id", "display_app"), "node": ("node_key", "node"),
                       "subscription": ("sid", "sub_name")}[grouping]
+        requested = params.get("granularity", "auto")
+        choices = {"minute": 60, "quarter": 900, "hour": 3600, "day": 86400}
+        if requested not in (*choices, "auto"):
+            raise ValueError("无效统计粒度")
+        granularity = requested if requested != "auto" else ("hour" if last - first <= timedelta(days=2) else "day")
+        seconds = choices[granularity]
+        # Bound the chart payload independently of the full-range totals and calendar.
+        origin = self.floor_bucket(first, seconds)
+        span = timedelta(seconds=seconds * 1440)
+        pages = (last - origin - timedelta(seconds=1)) // span + 1
+        default_page = max(0, min(pages - 1, (datetime.now(TZ) - origin) // span))
+        try:
+            page = int(params.get("series_page", default_page))
+        except (TypeError, ValueError):
+            raise ValueError("无效趋势页码") from None
+        if not 0 <= page < pages:
+            raise ValueError("趋势页码超出范围")
+        page_start = origin + page * span
+        page_end = min(last, page_start + span)
         with self.connect() as db:
             total = dict(db.execute(cte + """SELECT COALESCE(SUM(upload),0) upload,
                 COALESCE(SUM(download),0) download,COUNT(DISTINCT display_app_id) apps,
@@ -192,48 +211,38 @@ class Store:
             ranking = [dict(r) for r in db.execute(cte + f"""SELECT {gid} id,MAX({gname}) name,
                 SUM(upload) upload,SUM(download) download FROM selected GROUP BY {gid}
                 ORDER BY SUM(upload+download) DESC LIMIT 50""", values)]
-            minutes = list(db.execute(cte + "SELECT minute,SUM(upload) upload,SUM(download) download FROM selected GROUP BY minute", values))
-            coverage = list(db.execute("SELECT * FROM coverage WHERE minute>=? AND minute<?", (first.timestamp(), last.timestamp())))
+            daily = self._buckets(db, cte, values, first, last, 86400)
+            series = daily if granularity == "day" else self._buckets(
+                db, cte, values, max(first, page_start), page_end, seconds)
             events = [dict(r) for r in db.execute("SELECT start,end,kind FROM events WHERE end>=? AND start<? ORDER BY start DESC LIMIT 50", (first.timestamp(), last.timestamp()))]
-        requested = params.get("granularity", "auto")
-        choices = {"minute": 60, "quarter": 900, "hour": 3600, "day": 86400}
-        if requested not in (*choices, "auto"):
-            raise ValueError("无效统计粒度")
-        granularity = requested if requested != "auto" else ("hour" if last - first <= timedelta(days=2) else "day")
-        seconds = choices[granularity]
-        if (last - first).total_seconds() / seconds > 400:
-            raise ValueError("当前粒度超过 400 个时段，请缩短范围或选择更大的统计粒度")
-        step = timedelta(seconds=seconds)
-        series, by_key = [], {}
-        cursor = self.floor_bucket(first, seconds)
-        while cursor < last:
-            point = {"time": cursor.isoformat(), "upload": 0, "download": 0, "coverage": 0,
-                     "duration": (min(cursor + step, last) - max(cursor, first)).total_seconds()}
-            series.append(point)
-            by_key[cursor.timestamp()] = point
-            cursor += step
-        for row in minutes:
-            point = by_key[self.floor_bucket(datetime.fromtimestamp(row["minute"], TZ), seconds).timestamp()]
-            point["upload"] += row["upload"]
-            point["download"] += row["download"]
-        for row in coverage:
-            by_key[self.floor_bucket(datetime.fromtimestamp(row["minute"], TZ), seconds).timestamp()]["coverage"] += row["seconds"]
-        daily = {}
-        cursor = first.replace(hour=0, minute=0)
-        while cursor < last:
-            end = cursor + timedelta(days=1)
-            daily[cursor.timestamp()] = {"time": cursor.isoformat(), "upload": 0, "download": 0,
-                "coverage": 0, "duration": (min(end, last) - max(cursor, first)).total_seconds()}
-            cursor = end
-        for row in minutes:
-            point = daily[self.floor_bucket(datetime.fromtimestamp(row["minute"], TZ), 86400).timestamp()]
-            point["upload"] += row["upload"]
-            point["download"] += row["download"]
-        for row in coverage:
-            daily[self.floor_bucket(datetime.fromtimestamp(row["minute"], TZ), 86400).timestamp()]["coverage"] += row["seconds"]
-        return {"total": total, "ranking": ranking, "series": series, "daily": list(daily.values()), "events": events,
-                "granularity": granularity,
+        return {"total": total, "ranking": ranking, "series": series, "daily": daily, "events": events,
+                "granularity": granularity, "series_page": page, "series_pages": pages,
                 "timezone": "Asia/Shanghai", "from": first.isoformat(), "to": last.isoformat()}
+
+    @classmethod
+    def _buckets(cls, db, cte, values, first, last, seconds):
+        # Group in SQLite so long ranges never materialize a year of minutes in Python.
+        origin = cls.floor_bucket(first, seconds)
+        step = timedelta(seconds=seconds)
+        points = []
+        cursor = origin
+        while cursor < last:
+            points.append({"time": cursor.isoformat(), "upload": 0, "download": 0, "coverage": 0,
+                           "duration": (min(cursor + step, last) - max(cursor, first)).total_seconds()})
+            cursor += step
+        bounds = [first.timestamp(), last.timestamp()]
+        bucket = [int(origin.timestamp()), seconds]
+        rows = db.execute(cte + """
+            SELECT (minute - ?) / ? AS bucket, SUM(upload), SUM(download)
+            FROM selected GROUP BY bucket""", [*bounds, *values[2:], *bucket])
+        for index, upload, download in rows:
+            points[index].update(upload=upload, download=download)
+        rows = db.execute("""
+            SELECT (minute - ?) / ? AS bucket, SUM(seconds)
+            FROM coverage WHERE minute >= ? AND minute < ? GROUP BY bucket""", [*bucket, *bounds])
+        for index, coverage in rows:
+            points[index]["coverage"] = coverage
+        return points
 
     @staticmethod
     def floor_bucket(dt, seconds):

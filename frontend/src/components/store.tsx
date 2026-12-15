@@ -181,15 +181,19 @@ export function useTraffic() {
   if (!c) throw new Error("Missing provider");
   return c;
 }
-export function useSummary() {
+export function useSummary(page?: number) {
   const { filters, ready } = useTraffic();
   const { chart_type, detail_mode, ...statFilters } = filters;
   void chart_type;
   void detail_mode;
   return useQuery({
-    queryKey: ["summary", statFilters],
+    queryKey: ["summary", statFilters, page],
     queryFn: ({ signal }) =>
-      api<Summary>("/api/summary?" + query(filters), { signal }),
+      api<Summary>(
+        "/api/summary?" +
+          query(filters, page === undefined ? {} : { series_page: page }),
+        { signal },
+      ),
     enabled: ready,
     placeholderData: keepPreviousData,
     refetchInterval: 5000,

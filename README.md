@@ -47,7 +47,7 @@ Clash 流量簿是面向 Clash Verge Rev / Mihomo 的 macOS 本地代理流量�
 
 当前安装包为 **Apple Silicon / arm64**，已在本机 macOS 26.6.2 验证。使用 ad-hoc 本地签名，尚未使用 Apple Developer ID 签名和公证；未验证其他电脑或系统版本。
 
-主界面默认显示今天。点击“自定义”，选择开始与结束日期时间后点“应用范围”。结束时刻不含在区间内，例如 09:00–12:00 只统计上午这 3 小时。可选择分钟、15 分钟、小时、天；过细粒度超过 400 个时段时，请缩短范围或选择更大的粒度。
+主界面默认显示今天。点击“自定义”，选择开始与结束日期时间后点“应用范围”。结束时刻不含在区间内，例如 09:00–12:00 只统计上午这 3 小时。可选择分钟、15 分钟、小时、天；分钟趋势每页最多 1,440 个点，拖动图表底部滑块可缩放和平移。超过一页可用箭头或页码切换，摘要与排行仍覆盖完整筛选范围。
 
 点击排行筛选应用、订阅或节点。点击趋势柱形可查看该时段数值，再点“查看该时段”继续细分。明细“来源”弹窗中的“修改订阅归属”可修正节点归属，恢复自动识别会撤销手动覆盖。
 
@@ -142,7 +142,7 @@ GitHub Actions 的 [Package macOS](https://github.com/ZhangNoName/clash-traffic/
 
 ## 0.2.0 前端重构
 
-Next.js 16 + React 19 + TypeScript + shadcn/ui + Tailwind CSS 4；TanStack Query 管理缓存，Recharts 绘制趋势。路由页面共用侧栏和状态，统计筛选保持在 URL。Next 采用静态导出，由原有 Python 本机服务提供页面，成品无需 Node.js。
+Next.js 16 + React 19 + TypeScript + shadcn/ui + Tailwind CSS 4；TanStack Query 管理缓存，Apache ECharts 绘制趋势。路由页面共用侧栏和状态，统计筛选保持在 URL。Next 采用静态导出，由原有 Python 本机服务提供页面，成品无需 Node.js。
 
 前端代码位于 `frontend/`；执行 `npm ci`、`npm run test`、`npm run check` 后，从项目根目录运行 `python3 build_frontend.py`。完整开发与打包方法见 [运行文档](docs/运行文档.md)。构建产物为 `clash_traffic/static/ui/`，新增 HTTP 路由和 CSP 脚本哈希在 `clash_traffic/web_assets.py`。
 
@@ -150,4 +150,4 @@ Next.js 16 + React 19 + TypeScript + shadcn/ui + Tailwind CSS 4；TanStack Query
 
 ## 开源协议
 
-项目自身源码采用 [MIT License](LICENSE)。打包应用中包含的 Python、PyYAML、Next.js、React、Radix UI、Recharts 等第三方组件继续遵循各自协议；完整归属与协议文本见 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) 和 [FRONTEND_LICENSES.txt](FRONTEND_LICENSES.txt)。项目名称中提及的 Clash、Clash Verge Rev、Mihomo、ChatGPT 和 Codex 均归各自权利人所有，本项目与这些项目或厂商没有官方隶属关系。
+项目自身源码采用 [MIT License](LICENSE)。打包应用中包含的 Python、PyYAML、Next.js、React、Radix UI、Apache ECharts 等第三方组件继续遵循各自协议；完整归属与协议文本见 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) 和 [FRONTEND_LICENSES.txt](FRONTEND_LICENSES.txt)。项目名称中提及的 Clash、Clash Verge Rev、Mihomo、ChatGPT 和 Codex 均归各自权利人所有，本项目与这些项目或厂商没有官方隶属关系。
